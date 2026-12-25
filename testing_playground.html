@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>typofixer — Playground</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: #111215;
+      color: #eceef2;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+      display: flex;
+      justify-content: center;
+      padding: 48px 20px;
+    }
+
+    .wrap {
+      width: 100%;
+      max-width: 680px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .title {
+      font-size: 1.05rem;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .subtitle {
+      font-size: 0.85rem;
+      color: #8a909e;
+      margin-top: 2px;
+    }
+
+    .clear-btn {
+      background: transparent;
+      color: #8a909e;
+      border: 1px solid #2a2d35;
+      border-radius: 8px;
+      padding: 6px 12px;
+      font-size: 0.82rem;
+      cursor: pointer;
+      transition: color 0.15s, border-color 0.15s;
+    }
+
+    .clear-btn:hover {
+      color: #eceef2;
+      border-color: #3f4451;
+    }
+
+    .card {
+      background: #181a1f;
+      border: 1px solid #262932;
+      border-radius: 12px;
+      overflow: hidden;
+      transition: border-color 0.15s;
+    }
+
+    .card:focus-within {
+      border-color: #4b5568;
+    }
+
+    textarea {
+      width: 100%;
+      min-height: 170px;
+      background: transparent;
+      border: none;
+      outline: none;
+      resize: vertical;
+      padding: 18px 20px;
+      color: #eceef2;
+      font-family: inherit;
+      font-size: 1.08rem;
+      line-height: 1.65;
+    }
+
+    textarea::placeholder {
+      color: #4f5563;
+    }
+
+    .diff-bar {
+      border-top: 1px solid #262932;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      min-height: 48px;
+      background: #15171c;
+    }
+
+    .diff-current {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      font-size: 0.92rem;
+    }
+
+    .muted {
+      color: #6b7280;
+      font-size: 0.85rem;
+    }
+
+    .count {
+      color: #6b7280;
+      font-size: 0.8rem;
+      white-space: nowrap;
+    }
+
+    .del {
+      background: rgba(239, 68, 68, 0.14);
+      color: #fca5a5;
+      padding: 2px 7px;
+      border-radius: 5px;
+      text-decoration: line-through;
+      text-decoration-color: rgba(252, 165, 165, 0.6);
+    }
+
+    .add {
+      background: rgba(34, 197, 94, 0.15);
+      color: #86efac;
+      padding: 2px 7px;
+      border-radius: 5px;
+      font-weight: 500;
+    }
+
+    .arrow {
+      color: #5c6370;
+      font-size: 0.85rem;
+    }
+
+    .history {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: #181a1f;
+      border: 1px solid #262932;
+      border-radius: 8px;
+      padding: 5px 10px;
+      font-size: 0.85rem;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <div>
+        <div class="title">typofixer</div>
+        <div class="subtitle">Type normally and press Space or punctuation to test live fixes.</div>
+      </div>
+      <button class="clear-btn" id="clearBtn" type="button">Clear</button>
+    </div>
+
+    <div class="card">
+      <textarea
+        id="editor"
+        spellcheck="false"
+        autocomplete="off"
+        autocorrect="off"
+        autocapitalize="off"
+        placeholder="Try typing: teh windwos fixiing imdietly Liek recieve seperate definately"
+      ></textarea>
+
+      <div class="diff-bar">
+        <div class="diff-current" id="diffCurrent">
+          <span class="muted">Changes will appear here as you type…</span>
+        </div>
+        <div class="count" id="fixCount">0 fixed</div>
+      </div>
+    </div>
+
+    <div class="history" id="history"></div>
+  </div>
+
+  <script>
+    const editor = document.getElementById("editor");
+    const diffCurrent = document.getElementById("diffCurrent");
+    const fixCountEl = document.getElementById("fixCount");
+    const historyEl = document.getElementById("history");
+    const clearBtn = document.getElementById("clearBtn");
+
+    const TRIGGERS = new Set([" ", ".", ",", "?", "!"]);
+
+    let preEditWord = "";
+    let lastBackspaceAt = 0;
+    let fixCount = 0;
+
+    function getWordBeforeCursor(text, pos) {
+      const slice = text.slice(0, pos);
+      const match = slice.match(/([A-Za-z0-9_'-]+)$/);
+      return match ? match[1] : "";
+    }
+
+    function createDiffPair(typed, corrected) {
+      const frag = document.createDocumentFragment();
+
+      const del = document.createElement("span");
+      del.className = "del";
+      del.textContent = typed;
+
+      const arrow = document.createElement("span");
+      arrow.className = "arrow";
+      arrow.textContent = "→";
+
+      const add = document.createElement("span");
+      add.className = "add";
+      add.textContent = corrected;
+
+      frag.append(del, arrow, add);
+      return frag;
+    }
+
+    function updateDiffBar(typed, corrected) {
+      diffCurrent.innerHTML = "";
+      if (!typed && !corrected) {
+        diffCurrent.innerHTML = '<span class="muted">Changes will appear here as you type…</span>';
+        return;
+      }
+      if (!corrected) {
+        const span = document.createElement("span");
+        span.className = "muted";
+        span.textContent = typed;
+        diffCurrent.appendChild(span);
+        return;
+      }
+      if (typed !== corrected) {
+        diffCurrent.appendChild(createDiffPair(typed, corrected));
+      } else {
+        const span = document.createElement("span");
+        span.className = "muted";
+        span.textContent = `${typed} (no change)`;
+        diffCurrent.appendChild(span);
+      }
+    }
+
+    editor.addEventListener("input", (e) => {
+      const pos = editor.selectionStart ?? editor.value.length;
+      const val = editor.value;
+      const now = performance.now();
+
+      if (e.inputType === "deleteContentBackward") {
+        lastBackspaceAt = now;
+        return;
+      }
+
+      const lastChar = pos > 0 ? val[pos - 1] : "";
+      if (TRIGGERS.has(lastChar)) {
+        const finalWord = getWordBeforeCursor(val, pos - 1);
+        const originalWord = preEditWord || finalWord;
+
+        if (originalWord || finalWord) {
+          updateDiffBar(originalWord, finalWord);
+          if (originalWord !== finalWord) {
+            fixCount += 1;
+            fixCountEl.textContent = `${fixCount} fixed`;
+            const chip = document.createElement("div");
+            chip.className = "chip";
+            chip.appendChild(createDiffPair(originalWord, finalWord));
+            historyEl.prepend(chip);
+          }
+        }
+
+        preEditWord = "";
+        return;
+      }
+
+      const currentWord = getWordBeforeCursor(val, pos);
+      if (now - lastBackspaceAt > 120) {
+        preEditWord = currentWord;
+        updateDiffBar(currentWord, "");
+      }
+    });
+
+    clearBtn.addEventListener("click", () => {
+      editor.value = "";
+      preEditWord = "";
+      fixCount = 0;
+      fixCountEl.textContent = "0 fixed";
+      updateDiffBar("", "");
+      historyEl.innerHTML = "";
+      editor.focus();
+    });
+
+    editor.focus();
+  </script>
+</body>
+</html>
