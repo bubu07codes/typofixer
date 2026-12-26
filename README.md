@@ -1,4 +1,6 @@
-# typofixer
+<p align="center">
+  <img src="https://raw.githubusercontent.com/bubu07codes/typofixer/refs/heads/master/assets/typofixer.svg" width="330" alt="omus logo" />
+</p>
 
 A lightweight, standalone desktop app that fixes typos instantly as you type without it ever interrupting you.
 
@@ -13,7 +15,7 @@ A lightweight, standalone desktop app that fixes typos instantly as you type wit
 - **Native Windows UI + System Tray**:
   - Opens with **Settings** and a **Live Preview** box to test fixes immediately.
   - Minimizes to the system tray (`Enabled` toggle, intensity presets, **Start with Windows**, and quick file shortcuts).
-- **AppData configuration** (`%APPDATA%\typofixer\`):
+- **Simple configuration** (`%APPDATA%\typofixer\`):
   - `config.txt` — Intensity (`gentle`, `balanced`, `strong`, `max`) and options.
   - `fixes.txt` — Custom `typo=replacement` rules (e.g. `ok=okay`, `user=myniceusername`).
   - `ignore.txt` — Words to never auto-correct.
